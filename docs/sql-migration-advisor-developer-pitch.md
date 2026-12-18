@@ -550,15 +550,14 @@ It compares:
 #### Example failure
 
 ```text
-KB version:              v2.8
-decision-rules version:  v2.8
-README badge:            v1.6
+version.json:            v3.15.0
+README badge:            v3.14.8
 ```
 
 Result:
 
 ```text
-FAIL — KB, decision-rules and README badge versions disagree.
+FAIL — the README badge says v3.14.8; the release is v3.15.0.
 ```
 
 Another example:
@@ -614,10 +613,10 @@ The CI workflow runs this check in **strict mode** on every push and every pull 
 
 ```text
 decision-rules.data.json:
-Next-gen General Purpose capacity = 500 links
+Next-gen General Purpose capacity = 500 databases
 
 decision-rules.md:
-Next-gen General Purpose capacity = 100 links
+Next-gen General Purpose capacity = 100 databases
 ```
 
 Result:

@@ -48,7 +48,6 @@ function warnIfMissingAny(name, values) {
   if (!values.some(value => normalizedMarkdown.includes(normalize(value)))) warnings.push(`${name}: could not locate any of ${JSON.stringify(values)} in reference\\decision-rules.md`);
 }
 
-assertRegex('version', new RegExp(`\\*\\*${esc(data.version)}\\*\\*`), `expected markdown source version ${data.version}`);
 
 const floors = data.sourceVersionFloors;
 assertRegex('sourceVersionFloors.miLink.sqlServerMin', new RegExp(`MI Link[\\s\\S]*?SQL Server \\*\\*${floors.miLink.sqlServerMin}\\+\\*\\*`, 'u'), `expected MI Link SQL Server ${floors.miLink.sqlServerMin}+`);
@@ -66,14 +65,18 @@ assertRegex('azureArcFloors.miLinkToManagedInstance', new RegExp(`Arc → Azure 
 assertRegex('azureArcFloors.lrsToManagedInstanceConservative', new RegExp(`method-table floor of SQL Server \\*\\*${arc.lrsToManagedInstanceConservative.documentedMethodSqlServerMin}\\+\\*[\\s\\S]*?require Arc experience floor \\*\\*${arc.lrsToManagedInstanceConservative.sqlServerMin}\\+\\*\\*`, 'u'), `expected Arc LRS documented ${arc.lrsToManagedInstanceConservative.documentedMethodSqlServerMin}+ and conservative ${arc.lrsToManagedInstanceConservative.sqlServerMin}+ floors`);
 assertRegex('azureArcFloors.sqlServerOnAzureVm.sqlServerMin', new RegExp(`Arc → SQL Server on Azure VM:[\\s\\S]*?SQL Server \\*\\*${arc.sqlServerOnAzureVm.sqlServerMin}\\+\\*\\*`, 'u'), `expected Arc SQL VM floor ${arc.sqlServerOnAzureVm.sqlServerMin}+`);
 
+const nextGen = data.miNextGenGeneralPurpose;
+assertRegex('miNextGenGeneralPurpose.logRatePerVcoreMiBps', new RegExp(`\\*\\*${nextGen.logRatePerVcoreMiBps} MiB/s of log per vCore\\*\\*`, 'u'), `expected Next-gen GP log rate ${nextGen.logRatePerVcoreMiBps} MiB/s per vCore`);
+assertRegex('miNextGenGeneralPurpose.logRateInstanceMaxMiBps', new RegExp(`\\*\\*${nextGen.logRateInstanceMaxMiBps} MiB/s per instance\\*\\*`, 'u'), `expected Next-gen GP instance log cap ${nextGen.logRateInstanceMaxMiBps} MiB/s`);
+
 const ports = data.miLink.ports;
 assertRegex('miLink.ports.sqlServerEndpoint', new RegExp(`Required ports are:[\\s\\S]*?\\*\\*${ports.sqlServerEndpoint}\\*\\*`, 'u'), `expected MI Link endpoint port ${ports.sqlServerEndpoint}`);
 assertRegex('miLink.ports.managedInstanceHadrRange', new RegExp(`Required ports are:[\\s\\S]*?\\*\\*${ports.managedInstanceHadrRange.start}[–-]${ports.managedInstanceHadrRange.end}\\*\\*`, 'u'), `expected MI Link HADR range ${ports.managedInstanceHadrRange.start}-${ports.managedInstanceHadrRange.end}`);
 
 const cap = data.miLink.capacityLinks;
-assertRegex('miLink.capacityLinks.generalPurpose', new RegExp(`Up to \\*\\*${cap.generalPurpose} links\\*\\* on MI General Purpose`, 'u'), `expected MI Link GP capacity ${cap.generalPurpose}`);
-assertRegex('miLink.capacityLinks.businessCritical', new RegExp(`Up to \\*\\*${cap.businessCritical} links\\*\\* on MI General Purpose and Business Critical`, 'u'), `expected MI Link BC capacity ${cap.businessCritical}`);
-assertRegex('miLink.capacityLinks.nextGenGeneralPurpose', new RegExp(`up to \\*\\*${cap.nextGenGeneralPurpose} links\\*\\* on Next-gen General Purpose`, 'u'), `expected MI Link Next-gen GP capacity ${cap.nextGenGeneralPurpose}`);
+assertRegex('miLink.capacityLinks.generalPurpose', new RegExp(`Up to \\*\\*${cap.generalPurpose} databases\\*\\* on MI General Purpose`, 'u'), `expected MI Link GP capacity ${cap.generalPurpose}`);
+assertRegex('miLink.capacityLinks.businessCritical', new RegExp(`Up to \\*\\*${cap.businessCritical} databases\\*\\* on MI General Purpose and Business Critical`, 'u'), `expected MI Link BC capacity ${cap.businessCritical}`);
+assertRegex('miLink.capacityLinks.nextGenGeneralPurpose', new RegExp(`up to \\*\\*${cap.nextGenGeneralPurpose} databases\\*\\* on Next-gen General Purpose`, 'u'), `expected MI Link Next-gen GP capacity ${cap.nextGenGeneralPurpose}`);
 
 const wizard = data.arcPortalWizard;
 assertRegex('arcPortalWizard.batchLimitAtOrAboveExtension', new RegExp(`up to \\*\\*${wizard.batchLimitAtOrAboveExtension} databases\\*\\* per batch with Azure Extension for SQL Server \\*\\*${flex(wizard.extensionMinVersionForBatchLimit)}\\+\\*\\*`, 'u'), `expected Arc wizard ${wizard.batchLimitAtOrAboveExtension}-database batch at extension ${wizard.extensionMinVersionForBatchLimit}+`);
@@ -167,4 +170,4 @@ if (failures.length || (strict && warnings.length)) {
   console.error(`Rules data check failed: ${failures.length} failure(s), ${warnings.length} warning(s), ${checked} constants checked${strict ? ' (strict)' : ''}.`);
   process.exit(1);
 }
-console.log(`Rules data check passed: ${data.version}; ${checked} constants checked; ${warnings.length} warning(s)${strict ? '; strict mode.' : '.'}`);
+console.log(`Rules data check passed: ${checked} constants checked; ${warnings.length} warning(s)${strict ? '; strict mode.' : '.'}`);

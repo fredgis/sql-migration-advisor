@@ -165,7 +165,7 @@
         <span class="layer"><b>Method</b> = the data-movement vehicle</span>
         <span class="layer">Never recommend retired tooling</span>
       </div>
-      <div class="src">Sourced from the <b>sql-migration-advisor</b> knowledge base — docs/sql-server-to-azure-migration.md (v3.15, August 2026). Whole engine, not just target selection. Official Azure &amp; Microsoft Fabric service icons.</div>
+      <div class="src">Sourced from the <b>sql-migration-advisor</b> knowledge base — docs/sql-server-to-azure-migration.md (v4.0.0, November 2026). Whole engine, not just target selection. Official Azure &amp; Microsoft Fabric service icons.</div>
     </div>
     <div class="brand">
       <img class="svc" src="icons/fabric.svg" alt="Microsoft Fabric" style="width:30px;height:30px;" />
@@ -297,7 +297,7 @@
         <div class="ex">SQL Agent · cross-DB · linked servers · SQL CLR · Service Broker — and none of the VM-only features above</div></div>
       <div class="fcond" style="left:92px;top:784px;width:476px">
         <div class="q">Analytics-first / Fabric-native — small, simple schema?</div>
-        <div class="ex">driver = analytics / Fabric unification · assistant gates: DACPAC ≤ 20 MB · no Private Link need</div></div>
+        <div class="ex">driver = analytics / Fabric unification · assistant gates: DACPAC ≤ 20 MB · no VNet data gateway need</div></div>
 
       <!-- target cards -->
       <div class="fcard arc" style="left:700px;top:88px;width:808px;height:66px">
@@ -357,7 +357,7 @@
     <div class="grid3">
       <div class="panel"><h3><img src="icons/sql-mi.svg" alt=""/>→ Azure SQL Managed Instance</h3>
         <div class="rows">
-          <div class="r"><span class="pill p-nz">near-zero</span><b>MI Link</b> — <span class="g">source 2016+ · sysadmin + distributed AG · ports <b>5022 + 11000–11999</b> · up to 100 links (500 on Next-gen GP)</span></div>
+          <div class="r"><span class="pill p-nz">near-zero</span><b>MI Link</b> — <span class="g">source 2016+ · sysadmin + distributed AG · ports <b>5022 + 11000–11999</b> · up to 100 databases (500 on Next-gen GP), one link each or one per AG in multiple-database mode</span></div>
           <div class="r"><span class="pill p-min">online, cutover</span><b>Log Replay Service (LRS)</b> — <span class="g">source 2008–2022 standalone · target <i>unavailable</i> while restoring · cutover minutes (GP) → hours (BC)</span></div>
           <div class="r"><span class="pill p-off">offline</span><b>Native backup/restore (.bak)</b> — <span class="g">2008+ · migrate TDE cert FIRST</span></div>
           <div class="r"><span class="pill p-min">online subset</span><b>Transactional replication</b> — <span class="g">2016+ (subscriber support varies by MI update policy)</span></div>
@@ -388,8 +388,8 @@
         </div></div>
       <div class="panel"><h3><img src="icons/fabric.svg" alt=""/>→ SQL database in Fabric</h3>
         <div class="rows">
-          <div class="r"><span class="pill p-off">offline</span><b>Fabric Migration Assistant</b> <span class="pill p-no">Preview — the target is GA</span></div>
-          <div class="r g">assistant limits: schema via DACPAC ≤ 20 MB · data via Fabric Data Factory copy + on-prem gateway (no VNet / Private Link) — T-SQL, transactional replication, pipelines, Dataflow Gen2 and TDS tools also ingest</div>
+          <div class="r"><span class="pill p-off">offline</span><b>Fabric Migration Assistant</b> <span class="pill p-ok">GA</span></div>
+          <div class="r g">assistant limits: schema via DACPAC ≤ 20 MB · data via Fabric Data Factory copy + on-prem gateway (no VNet data gateway) — BACPAC into an empty database, T-SQL, transactional replication, pipelines, Dataflow Gen2 and TDS tools also ingest</div>
         </div></div>
     </div>
     <div class="note-full"><img src="icons/data-box.svg" alt="Data Box"/>
@@ -455,7 +455,7 @@
       <div class="rc"><div class="o">Data Migration Assistant (DMA)</div><div class="dt">retired 16 Jul 2025</div><div class="u">→ <b>SSMS 22 / Arc / Azure Migrate</b></div></div>
       <div class="rc"><div class="o">Azure Data Studio + SQL Migration ext.</div><div class="dt">retired 28 Feb 2026</div><div class="u">→ <b>VS Code MSSQL · SSMS 22 · DMS</b></div></div>
       <div class="rc"><div class="o">Azure DMS classic — SQL scenarios</div><div class="dt">retired 15 Mar 2026</div><div class="u">→ <b>modern DMS</b> (portal / PS / CLI)</div></div>
-      <div class="rc"><div class="o">SQL Data Sync</div><div class="dt">retires 30 Sep 2027</div><div class="u">→ <b>ADF · txn replication · AG</b></div></div>
+      <div class="rc"><div class="o">SQL Data Sync</div><div class="dt">retires 30 Sep 2027</div><div class="u">→ <b>chosen by direction and writes</b></div></div>
     </div>
   </section>
 

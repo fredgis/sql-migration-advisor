@@ -6,6 +6,7 @@ import { evaluate, __guards as guards } from './engine/evaluate.mjs';
 import { validateGoldenScenarios, validateObjectAgainstSchema } from './validate-scenarios.mjs';
 import { TARGETS, claimsFor } from '../tools/weekly-check/kb-targets.mjs';
 import { normalize as normalizeSubstantive } from '../tools/weekly-check/substantive-diff.mjs';
+import { COPIES as FORK_COPIES } from '../tools/fork-layout.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rel = (...p) => path.join(root, ...p);
@@ -40,6 +41,11 @@ const TARGET_TO_KEY = new Map([
 ]);
 
 function readText(relativePath) { return fs.readFileSync(rel(relativePath), 'utf8'); }
+// The README changelog records what was true at each release, so gates that read prose skip it.
+// It is blanked between its markers rather than cut, which keeps every line number intact.
+function withoutChangelog(text) {
+  return text.replace(/<!-- CHANGELOG:START -->[\s\S]*?<!-- CHANGELOG:END -->/u, (block) => block.replace(/[^\n]/gu, ''));
+}
 function norm(s) { return String(s).toLowerCase().replace(/[`*_]/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' '); }
 function lineOf(text, index) { return text.slice(0, Math.max(index, 0)).split(/\r?\n/).length; }
 function add(name, ok, details = [], meta = {}) { results.push({ name, ok, details, ...meta }); }
@@ -497,7 +503,7 @@ try {
     { id: 'Azure Migrate Arc discovery offered without its Preview status', re: /Azure Migrate\**\s*appliance[/ ]?(?:or )?import\/?Arc(?:-based)? (?:agentless )?discovery/iu, allow: /Preview/iu }
   ];
   for (const file of files) {
-    const text = fs.readFileSync(file, 'utf8');
+    const text = withoutChangelog(fs.readFileSync(file, 'utf8'));
     const lines = text.split(/\r?\n/);
     lines.forEach((line, i) => {
       // A changelog row states what a past version claimed, so it has to be allowed to quote the
@@ -537,10 +543,13 @@ try {
     // procurement runs in weeks, so a recommendation made on that assumption expires before the
     // project starts. The second is the overcorrection -- saying AVS itself retires, which steers a
     // customer off a supported platform for a reason that is not true. Only the bundled licence ends.
-    for (const [label, text] of [['docs\\sql-server-to-azure-migration.md', kb], ['reference\\decision-rules.md', rules], ['docs\\sql-server-to-azure-migration-prerequisite.md', prereq]]) {
+    // The published knowledge base dropped its AVS licensing callout in v3.15, so the dates are
+    // held by the rules and the prerequisite knowledge base.
+    for (const [label, text] of [['reference\\decision-rules.md', rules], ['docs\\sql-server-to-azure-migration-prerequisite.md', prereq]]) {
       if (!/30 August 2027|2027-08-30/iu.test(text)) failures.push(`${label} does not state the AVS license-included end of service`);
-      if (!/15 October 2026|2026-10-15/iu.test(text)) failures.push(`${label} omits the AVS pay-as-you-go retirement date, which lands ten months before the one usually quoted`);
-      if (!/31 October 2026|2026-10-31/iu.test(text)) failures.push(`${label} omits the AVS end of new license-included sales`);
+      if (!/1 November 2025|2025-11-01/iu.test(text)) failures.push(`${label} omits the date from which new AVS deployments need a portable VCF subscription`);
+      if (!/31 October 2026|2026-10-31/iu.test(text)) failures.push(`${label} omits the date by which license-included pay-as-you-go had to transition`);
+      if (/15 October 2026|2026-10-15/iu.test(text)) failures.push(`${label} still dates a pay-as-you-go retirement to 15 October 2026, a date no source gives`);
     }
     for (const [label, text] of [['docs\\sql-server-to-azure-migration.md', kb], ['reference\\decision-rules.md', rules]]) {
       for (const line of text.split(/\r?\n/)) {
@@ -552,16 +561,18 @@ try {
       }
     }
 
-    // MI Next-gen General Purpose is GA. Its zone-redundancy option is public preview, and a GA tier
-    // label must not quietly make a preview capability GA too -- the same confusion the repository
-    // already corrects for Fabric, where the target is GA and only the Migration Assistant is Preview.
+    // Zone redundancy on MI Next-gen General Purpose became GA in November 2026. A stale preview
+    // label would withhold a GA capability from projects that accept generally available services only.
     for (const [label, text] of [['docs\\sql-server-to-azure-migration.md', kb], ['reference\\decision-rules.md', rules]]) {
-      if (!/zone[- ]redundan\w*[^.]{0,120}(public )?preview|preview[^.]{0,120}zone[- ]redundan/iu.test(text)) {
-        failures.push(`${label} does not record that zone redundancy on MI Next-gen General Purpose is public preview`);
+      if (/zone[- ]redundan\w*[^.]{0,120}public preview|public preview[^.]{0,120}zone[- ]redundan/iu.test(text)) {
+        failures.push(`${label} still calls zone redundancy on MI Next-gen General Purpose public preview`);
+      }
+      if (!/zone[- ]redundan\w*[^.]{0,80}\bGA\b|\bGA\b[^.]{0,80}zone[- ]redundan/iu.test(text)) {
+        failures.push(`${label} does not record that zone redundancy on MI Next-gen General Purpose is GA`);
       }
     }
   }
-  add('forbidden-patterns', failures.length === 0, failures.length ? failures : ['No forbidden anti-regression patterns found; the MI Link Windows Server floor, the three AVS licensing dates and the Next-gen GP zone-redundancy preview status are all stated.']);
+  add('forbidden-patterns', failures.length === 0, failures.length ? failures : ['No forbidden anti-regression patterns found; the MI Link Windows Server floor, the three AVS licensing dates and the Next-gen GP zone-redundancy GA status are all stated.']);
 }
 
 {
@@ -655,7 +666,7 @@ try {
         tenant_count: ['tenants', 'tenant variability'],
         performance: ['tier drivers', 'iops', 'latency'],
         compliance: ['compliance sovereignty'],
-        fabric_constraints: ['fabric', 'private link', 'gateway'],
+        fabric_constraints: ['fabric', 'dacpac', 'gateway'],
         kubernetes_model: ['kubernetes engine model', 'managed engine', 'full diy container'],
         database_count: ['number of databases', 'database count', 'one link/database'],
         migration_batch_size: ['10 databases per batch', 'wizard selection limit'],
@@ -927,7 +938,7 @@ try {
   // exactly how "18 gates" and "9 invariants" survived past the releases that changed them.
   const invariantCount = (readText(path.join('reference', 'output-contract.md')).match(/^\| \d+ \| /gmu) || []).length;
   for (const doc of ['README.md', path.join('howto', 'how-the-skill-works.md'), path.join('blume', 'docs', 'index.mdx'), path.join('docs', 'sql-migration-advisor-developer-pitch.md')]) {
-    const text = readText(doc);
+    const text = withoutChangelog(readText(doc));
     for (const m of text.matchAll(/(\d+|nine|ten) (?:pre-render self-check |self-check )?invariants/giu)) {
       // Changelog rows record what was true at the time and must not be rewritten.
       const line = text.slice(text.lastIndexOf('\n', m.index) + 1, text.indexOf('\n', m.index));
@@ -945,7 +956,7 @@ try {
   const ruleCount = (rules.match(/^\| `[A-Z][A-Z0-9-]+` \|/gmu) || []).length;
   const QUOTED = ['README.md', 'CONTRIBUTING.md', path.join('howto', 'how-the-skill-works.md'), path.join('blume', 'docs', 'index.mdx'), path.join('docs', 'sql-migration-advisor-developer-pitch.md'), path.join('tests', 'README.md'), path.join('docs', 'ARCHITECTURE.md')];
   for (const doc of QUOTED) {
-    const text = readText(doc);
+    const text = withoutChangelog(readText(doc));
     const check = (re, actual, what) => {
       for (const m of text.matchAll(re)) {
         const line = text.slice(text.lastIndexOf('\n', m.index) + 1, text.indexOf('\n', m.index));
@@ -974,17 +985,13 @@ try {
   catch { failures.push('version.json is missing or is not valid JSON'); }
 
   if (manifest) {
-    // The coordinated line lives in SKILL.md, e.g. "knowledge-base line: **v2.1**".
-    const line = skill.match(/knowledge-base line:\s*\*\*(v[0-9]+\.[0-9]+)\*\*/u);
-    if (!line) failures.push('SKILL.md no longer states the coordinated knowledge-base line');
-    else if (manifest.knowledgeBase !== line[1]) {
-      failures.push(`version.json says knowledgeBase ${manifest.knowledgeBase}, SKILL.md says ${line[1]}`);
-    }
-    // `latest` must be the release built from this KB line, so v2.1 pairs with v2.1.x.
+    // The release tag is the only version this repository keeps. The skills and their knowledge
+    // bases carry none: the published package is released by Microsoft, this repository by tag.
     if (!/^v[0-9]+\.[0-9]+\.[0-9]+$/u.test(manifest.latest || '')) {
       failures.push(`version.json latest '${manifest.latest}' is not a vMAJOR.MINOR.PATCH release tag`);
-    } else if (manifest.knowledgeBase && !manifest.latest.startsWith(`${manifest.knowledgeBase}.`)) {
-      failures.push(`version.json latest ${manifest.latest} does not belong to knowledge-base line ${manifest.knowledgeBase}`);
+    }
+    if ('knowledgeBase' in manifest) {
+      failures.push('version.json still declares a knowledge-base line, which the skills no longer carry');
     }
     // The skill reads nothing over the network, as the published skill states: the knowledge base
     // ships beside it and freshness comes from plugin updates. It must still say where to look for
@@ -995,19 +1002,6 @@ try {
     if (!/Check for updates to/u.test(skill)) {
       failures.push('SKILL.md does not tell the user how to check for a newer version');
     }
-    // The weekly check bumps the knowledge base. If it does not also stamp the manifest and the
-    // skill's coordinated line, the next automated bump leaves every installed copy believing it
-    // is current, which is the one failure mode a version check must not have.
-    //
-    // Read the whole apply path rather than one file. The per-document stamping rules live in
-    // kb-targets.mjs so that three knowledge bases can each own their own metadata shape, and a
-    // gate that watched only apply-update.mjs would have gone quiet the moment they moved.
-    const applyUpdate = ['apply-update.mjs', 'kb-targets.mjs']
-      .map(f => readText(path.join('tools', 'weekly-check', f)))
-      .join('\n');
-    if (!/version\.json/u.test(applyUpdate)) failures.push('the apply path does not stamp version.json, so an automated bump would leave installed copies believing they are current');
-    if (!/knowledge-base line/u.test(applyUpdate)) failures.push('the apply path does not stamp the coordinated line in SKILL.md');
-
     // The plugin manifests carry the version Copilot CLI displays. They were left at 2.0.0 while
     // everything else moved to v2.1, so `plugin update` installed the new files and still reported
     // the old version -- the update looked broken when it had in fact worked.
@@ -1025,7 +1019,7 @@ try {
   }
 
   add('version-manifest-current', failures.length === 0,
-    failures.length ? failures : [`version.json advertises ${manifest.latest} on knowledge-base line ${manifest.knowledgeBase}, matching SKILL.md; the skill fetches nothing and tells the user where to check for updates.`]);
+    failures.length ? failures : [`version.json advertises ${manifest.latest}, the plugin manifests agree, and the skill fetches nothing and tells the user where to check for updates.`]);
 }
 
 {
@@ -1397,7 +1391,7 @@ try {
   const WORD = { one: 1, two: 2, three: 3, four: 4, five: 5 };
   for (const doc of ['README.md', path.join('docs', 'sql-migration-advisor-developer-pitch.md')]) {
     let text = '';
-    try { text = readText(doc); } catch { failures.push(`${doc} is missing`); continue; }
+    try { text = withoutChangelog(readText(doc)); } catch { failures.push(`${doc} is missing`); continue; }
 
     for (const m of text.matchAll(/\b(one|two|three|four|five|\d+) skills\b/giu)) {
       const line = text.slice(text.lastIndexOf('\n', m.index) + 1, text.indexOf('\n', m.index));
@@ -1432,7 +1426,8 @@ try {
   for (const target of TARGETS) {
     const io = { read: r => { try { return fs.readFileSync(rel(r), 'utf8'); } catch { return null; } } };
     if (io.read(target.doc) === null) { failures.push(`${target.id} declares ${target.doc}, which does not exist`); continue; }
-    if (!target.readVersion(io)) failures.push(`${target.id}: no version could be read from ${target.doc}, so it can never be stamped or bumped`);
+    // The two published skills carry no version; only a knowledge base that is bumped needs one.
+    if (target.bump && !target.readVersion(io)) failures.push(`${target.id}: no version could be read from ${target.doc}, so it can never be bumped`);
     for (const companion of [...target.companions, ...target.context]) {
       if (io.read(companion) === null) failures.push(`${target.id} declares companion ${companion}, which does not exist`);
     }
@@ -1510,7 +1505,7 @@ try {
 
   add('weekly-check-covers-every-knowledge-base', failures.length === 0,
     failures.length ? failures
-      : [`${TARGETS.length} knowledge bases each carry a readable version, own a disjoint set of the ${claims.length} registered claims (${notes.join('; ')}), are sent for review in a prompt scoped to themselves, and are judged changed by one shared implementation.`]);
+      : [`${TARGETS.length} knowledge bases (the versioned ones with a readable version) own a disjoint set of the ${claims.length} registered claims (${notes.join('; ')}), are sent for review in a prompt scoped to themselves, and are judged changed by one shared implementation.`]);
 }
 
 // A policy document that names a raw-host address must name a release tag, because a tag pin goes
@@ -1543,7 +1538,7 @@ try {
         if (!/^v\d+\.\d+\.\d+$/.test(ref)) {
           failures.push(`${file}: the live knowledge base must be pinned to a release tag, found "${ref}" — a mutable ref lets the facts change under the reader with no version to cite`);
         } else if (ref !== manifest.latest) {
-          failures.push(`${file}: pinned to ${ref} but the latest release is ${manifest.latest} — the skill would announce ${manifest.knowledgeBase} and serve the document from ${ref}`);
+          failures.push(`${file}: pinned to ${ref} but the latest release is ${manifest.latest} — the skill would serve the document from ${ref}`);
         } else {
           notes.push(`${file}: live knowledge base pinned to ${ref}, the current release`);
         }
@@ -2249,16 +2244,13 @@ try {
     failures.length ? failures : [`${graphPath} plots the same ${indexed.length} rules as the decision-rules index, stamped ${manifest.latest}, and every count in the page is computed from its own data.`]);
 }
 
-// Weekly check 2026-08-31. Section 8 marks BACPAC / SqlPackage as `✅ (DACPAC)` for Fabric SQL
-// database, because Microsoft documents a DACPAC schema import there and not a BACPAC import. The
-// B3 guidance offered "BACPAC export and import" for that target anyway, and the coverage gate
-// accepted it: that gate matches the method *row*, so a qualifier living in one *cell* is invisible
-// to it. The two artefacts are not interchangeable — a BACPAC carries schema and data, a DACPAC
-// carries schema only — so the guidance was promising a route the product does not have.
+// A qualifier in one section 8 cell is invisible to the coverage gate, which matches the method
+// *row*. Section 8 marks BACPAC / SqlPackage as `✅ (empty database)` for Fabric SQL database: the
+// import only works into an empty database, so the B3 guidance for that target must name the method
+// and state the condition.
 //
-// Only artefact qualifiers are checked. `(online + offline)` names modes of the row's own method and
-// the guidance may word those freely; `(DACPAC)` names something else entirely, and for that cell
-// the row's own name must not be offered at all.
+// Mode qualifiers such as `(online + offline)` name modes of the row's own method and the guidance
+// may word those freely; any other qualifier is a condition the guidance must carry.
 {
   const failures = [];
   const notes = [];
@@ -2299,20 +2291,21 @@ try {
       const target = header[col - 1];
       const qualifier = cells[col].match(/^✅\s*\(([^)]+)\)$/);
       if (!qualifier || !SECTION_OF[target]) continue;
-      const artefacts = qualifier[1].split(/\s*\+\s*|\s+/).filter((w) => /^[A-Za-z]{4,}$/.test(w) && !MODE_WORDS.test(w));
-      if (!artefacts.length) continue;
+      const words = qualifier[1].split(/\s*\+\s*|\s+/).filter((w) => /^[A-Za-z]{4,}$/.test(w) && !MODE_WORDS.test(w));
+      if (!words.length) continue;
       checked++;
       const body = bodyFor(target);
       if (body === null) { failures.push(`section 8 qualifies ${method} for ${target}, but B3 has no sub-section for that target`); continue; }
-      for (const frag of [...body.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1])) {
-        if (!new RegExp(`\\b${head}\\b`, 'i').test(frag)) continue;
-        failures.push(`section 8 supports ${method} for ${target} only as "${qualifier[1]}", but B3 offers "${frag.trim()}" there — the matrix names one artefact and the guidance another`);
+      const offered = [...body.matchAll(/\*\*([^*]+)\*\*/g)].some((m) => new RegExp(`\\b${head}\\b`, 'i').test(m[1]));
+      if (!offered) failures.push(`section 8 supports ${method} for ${target} ("${qualifier[1]}"), but B3 never names ${head} for that target`);
+      for (const word of words) {
+        if (!new RegExp(`\\b${word}\\b`, 'i').test(body)) failures.push(`section 8 supports ${method} for ${target} only "${qualifier[1]}", but the B3 guidance for that target never states "${word}"`);
       }
     }
   }
 
-  if (!checked) failures.push('section 8 has no artefact-qualified cell, so this gate is checking nothing');
-  else notes.push(`${checked} artefact-qualified cell(s) in section 8: the guidance for those targets never offers the row's own artefact name.`);
+  if (!checked) failures.push('section 8 has no condition-qualified cell, so this gate is checking nothing');
+  else notes.push(`${checked} condition-qualified cell(s) in section 8: the guidance for those targets names the method and states the condition.`);
 
   add('matrix-cell-qualifiers-reach-the-guidance', failures.length === 0, failures.length ? failures : notes);
 }
@@ -2351,43 +2344,24 @@ try {
   add('vocabulary-counts-match-their-tables', failures.length === 0, failures.length ? failures : notes);
 }
 
-// Review of microsoft/sql-migration-agent#27: the vendored skill announced knowledge base v3.2 in
-// five places and v3.1 in a sixth, because a bump rewrote the stamps it recognised and missed one
-// inside an example. A skill that states two different versions of its own facts cannot be trusted
-// about either, so every version string in a skill document must agree with the release manifest.
+// The skills Microsoft publishes carry no version: the package is released by Microsoft and this
+// repository by tag. A version written into one of their files would be a line nothing keeps in step,
+// which is how microsoft/sql-migration-agent#27 found a skill announcing two versions of its own
+// facts. Every file the two skills ship is read, through the same mapping the port uses.
 {
   const failures = [];
-  const manifest = JSON.parse(readText('version.json'));
-  const kb = manifest.knowledgeBase;              // e.g. v3.2
-  const release = manifest.latest;                // e.g. v3.2.0
-  let checked = 0;
-
-  // Only the advisor is stamped with the coordinated line. The prerequisite and connectivity skills
-  // carry their own knowledge bases with their own versions, which is why this is scoped by name
-  // rather than applied to every skill folder.
-  const file = path.join('skills', 'recommend-migration-path', 'SKILL.md');
-  if (!fs.existsSync(path.join(root, file))) failures.push(`${file} is missing`);
-  else {
-    readText(file).split('\n').forEach((line, i) => {
-      // Changelog-style rows record what was true then.
-      if (/^\|\s*v[0-9]/.test(line.trim())) return;
-      // Two other shapes name a version legitimately without claiming to be the current one: prose
-      // recalling when a rule changed ("Until v2.4 the question offered..."), and the worked example
-      // of the update notice, whose whole point is to show an older version beside a newer one.
-      if (/\b(until|since|before|from)\s+v[0-9]/i.test(line)) return;
-      if (/A newer version is available/i.test(line)) return;
-      for (const m of line.matchAll(/\bv([0-9]+\.[0-9]+(?:\.[0-9]+)?)\b/g)) {
-        const found = `v${m[1]}`;
-        checked++;
-        const ok = m[1].split('.').length === 3 ? found === release : found === kb;
-        if (!ok) failures.push(`${file}:${i + 1}: states ${found}, but the release is ${release} on knowledge-base line ${kb} — ${line.trim().slice(0, 90)}`);
-      }
+  let read = 0;
+  const VERSION = /\bv\d+\.\d+(?:\.\d+)?\b|"(?:knowledgeBaseVersion|decisionRulesVersion|prerequisiteKnowledgeBaseVersion|pathCatalogVersion|schemaVersion|mappingsVersion|version)"\s*:|knowledge-base line|schema\/KB line/u;
+  for (const [from] of FORK_COPIES) {
+    if (!fs.existsSync(path.join(root, from))) { failures.push(`${from} is missing`); continue; }
+    read++;
+    readText(from).split('\n').forEach((line, i) => {
+      if (VERSION.test(line)) failures.push(`${from}:${i + 1} declares a version: ${line.trim().slice(0, 90)}`);
     });
   }
-
-  if (!checked) failures.push('no version string was found in any SKILL.md, so this gate is checking nothing');
-  add('skill-versions-agree-with-the-manifest', failures.length === 0,
-    failures.length ? failures : [`${checked} version string(s) across the skills all state ${kb} or ${release}.`]);
+  if (!read) failures.push('no skill file could be read, so this gate is checking nothing');
+  add('skills-declare-no-version', failures.length === 0,
+    failures.length ? failures.slice(0, 12) : [`${read} files shipped by the two published skills declare no version.`]);
 }
 // Six catalog paths cover several target families under one slash-separated target string, and
 // their prerequisite rows are already conditioned per family. Nothing carried the selected family
@@ -3153,7 +3127,7 @@ try {
 
 // The card and the object are two renderings of one assessment, and a reader trusts whichever they
 // look at first. In the shipped example they disagreed three ways: Fabric was excluded as a
-// "preview fit" although only the Migration Assistant is preview, Arc in-place was called eligible
+// "preview fit" although only the Migration Assistant was preview, Arc in-place was called eligible
 // in the prose and excluded_by_preference in the object, and the rendered lines carried no rule ID
 // although the contract requires one on every eligibility line.
 //
@@ -3266,12 +3240,11 @@ try {
     [`${roles.primary} as \`primary\``, 'the primary count'],
     [`${roles.secondary} as \`secondary\``, 'the secondary count'],
     [`other ${roles.documentary} are \`documentary\``, 'the documentary count'],
-    [`seven are \`out-of-scope\``, 'the out-of-scope count']
+    [`${['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][outOfScope] ?? outOfScope} are \`out-of-scope\``, 'the out-of-scope count']
   ];
   for (const [needle, label] of claims) {
     if (!text.includes(needle)) failures.push(`the prerequisite knowledge base does not state ${label} the coverage map holds (expected to find "${needle}")`);
   }
-  if (outOfScope !== 7) failures.push(`the coverage map now holds ${outOfScope} out-of-scope disposition(s), and the page still says seven`);
 
   add('coverage-counts-are-derived-not-remembered', failures.length === 0,
     failures.length ? failures : [`${recommendable} recommendable (${roles.primary} primary, ${roles.secondary} secondary), ${roles.documentary} documentary, ${outOfScope} out of scope, each number stated by the page that quotes it.`]);
@@ -3408,11 +3381,9 @@ try {
   const failures = [];
   const notes = [];
   const git = (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' }).stdout.trim();
-  // Both knowledge bases that carry their own version, rather than the coordinated line the
-  // advisor KB shares with the release. The connectivity one has not drifted; it is here so it
-  // cannot start.
+  // The knowledge bases that still carry their own version. The two published skills carry none:
+  // the package is released by Microsoft and this repository by tag.
   const BASES = [
-    { file: path.join('docs', 'sql-server-to-azure-migration-prerequisite.md'), pattern: /\*\*Version:\*\*\s*(v\d+\.\d+)/ },
     { file: path.join('docs', 'sql-server-to-azure-migration-connectivity.md'), pattern: /\*\*Version\.\*\*\s*(v\d+\.\d+)/ }
   ];
   let checked = 0;
@@ -3714,9 +3685,6 @@ try {
   if (!fs.existsSync(forkSkill)) {
     notes.push(`No fork checkout at ${forkPath}, so nothing was compared. Set SQL_ADVISOR_FORK to point at one; this check is the only thing that notices a fork left behind.`);
   } else {
-    const kbLine = JSON.parse(readText('version.json')).knowledgeBase;
-    const forkText = fs.readFileSync(forkSkill, 'utf8');
-    if (!forkText.includes(kbLine)) failures.push(`the fork's advisor SKILL.md does not carry knowledge-base line ${kbLine}, so it is behind this repository; run node tools/port-to-fork.mjs`);
     // Parity is the real staleness test: the derived sections are upstream's, so a fix made here
     // and never ported shows up as a section that differs. That is the exact failure this gate
     // exists for, and it was invisible because only the port itself ever ran this checker.
@@ -3724,7 +3692,7 @@ try {
     if (parity.status !== 0) {
       for (const line of String(parity.stderr || parity.stdout).split(/\r?\n/).filter(Boolean).slice(0, 6)) failures.push(line.trim());
     } else {
-      notes.push(`The fork at ${forkPath} carries knowledge-base line ${kbLine}, and its derived sections match this repository.`);
+      notes.push(`The fork at ${forkPath} carries this repository's text with the port's path rewrites.`);
     }
   }
   add('the-fork-carries-what-this-repository-ships', failures.length === 0, failures.length ? failures : notes);

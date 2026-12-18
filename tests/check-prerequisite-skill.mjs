@@ -422,18 +422,14 @@ for (const question of questions.questions) {
     ['schemas', 'input.schema.json'],
     ['schemas', 'output.schema.json']
   ];
-  const schemaLine = outputSchema.properties.metadata.properties.schemaVersion.const;
-  const kbLine = outputSchema.properties.metadata.properties.prerequisiteKnowledgeBaseVersion.const;
+  // The package is released by Microsoft and this repository by tag, so no bundle file declares a
+  // version of its own: a version nothing keeps in step is one a reader cannot trust.
   for (const parts of bundleFiles) {
     const file = parts.join('/');
-    const declared = parse(...skillDir, ...parts).version;
-    check(`bundle-version-key-is-unambiguous-${file}`,
-      declared === undefined || declared === schemaLine || declared === kbLine,
-      `${file} declares \`version: ${declared}\`, which is neither the schema line ${schemaLine} nor the knowledge base line ${kbLine}; the startup rule reads a bare version as a claim about those two and stops, so this file halts a run for being healthy. Version it under its own key.`);
+    const declared = Object.keys(parse(...skillDir, ...parts)).filter((key) => /^(?:version|[a-z]+Version)$/u.test(key));
+    check(`bundle-declares-no-version-${file}`, declared.length === 0,
+      `${file} declares ${declared.join(', ')}; the skills carry no version`);
   }
-  const crosswalk = parse(...skillDir, 'reference', 'advisor-fact-mappings.json');
-  check('crosswalk-versions-itself-under-its-own-key', Boolean(crosswalk.mappingsVersion),
-    'advisor-fact-mappings.json carries its own release history and must publish it as mappingsVersion, so a reader can tell a crosswalk revision from a policy line');
 
   // The contract's fenced examples are meant to be copied. When the mirror shape gained three
   // required provenance fields, the canonical `advisor_handoff` example kept validating against
@@ -780,7 +776,7 @@ if (advertised) {
 const specialSupport = Object.fromEntries(catalog.paths.map(entry => [entry.id, entry.supportStatus]));
 check('data-box-support-label', specialSupport.P14 === 'composed_pattern', `P14 label is ${specialSupport.P14}`);
 check('striim-support-label', specialSupport.P15 === 'third_party', `P15 label is ${specialSupport.P15}`);
-check('fabric-support-label', specialSupport.P16 === 'preview_tool_ga_target', `P16 label is ${specialSupport.P16}`);
+check('fabric-support-label', specialSupport.P16 === 'supported', `P16 label is ${specialSupport.P16}; the Fabric Migration Assistant is GA`);
 check('smart-bulk-support-label', specialSupport.P22 === 'deprecated_archived_sample', `P22 label is ${specialSupport.P22}`);
 const smartBulkPath = catalog.paths.find(entry => entry.id === 'P22');
 check('smart-bulk-opt-in-required', smartBulkPath?.requiresExplicitOptIn === true,
@@ -800,8 +796,8 @@ check('data-box-caveat',
   /Data Box transports files; it does not restore a SQL Server backup/u.test(kb) && /a `\.bak` alone cannot be restored/u.test(kb),
   'P14 must not be presented as direct SQL backup restore to Azure SQL Database');
 check('fabric-caveat',
-  /target is GA/u.test(kb) && /Migration Assistant is Preview/u.test(kb),
-  'P16 must distinguish the GA target from the Preview tool');
+  /SQL database in Fabric target\*\* and the \*\*Migration Assistant\*\* are \*\*GA/u.test(kb) && /limits must not be generalized to every ingestion method/u.test(kb),
+  'P16 must state that the target and the assistant are GA and keep the assistant limits to the assistant');
 check('smart-bulk-caveat',
   /archived read-only/u.test(kb) &&
   /\*\*2023-07-12\*\*/u.test(kb) &&

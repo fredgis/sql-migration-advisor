@@ -1,6 +1,5 @@
 {
   "schema": "sql-migration-advisor.decision-rules-data/v1",
-  "version": "v3.15",
   "source": {
     "markdown": "reference/decision-rules.md",
     "description": "Machine-checkable constants and gates extracted from decision-rules.md v2.0."
@@ -77,6 +76,10 @@
       "businessCritical": 100,
       "nextGenGeneralPurpose": 500
     }
+  },
+  "miNextGenGeneralPurpose": {
+    "logRatePerVcoreMiBps": 6,
+    "logRateInstanceMaxMiBps": 220
   },
   "arcPortalWizard": {
     "extensionMinVersionForBatchLimit": "1.1.3348.364",
@@ -242,7 +245,8 @@
     "azureSqlManagedInstance": {
       "businessCriticalSignals": [
         "low-latency storage",
-        "high IOPS/log throughput",
+        "high IOPS",
+        "a measured log rate above what the selected Next-gen General Purpose configuration sustains",
         "heavy tempdb",
         "in-memory OLTP",
         "read-scale secondary",
@@ -256,7 +260,7 @@
         "no high log throughput"
       ],
       "nextGenGeneralPurposeSignals": [
-        "101-500 databases or MI Links",
+        "101-500 databases",
         "up to 128 vCores",
         "up to 32 TB",
         "configurable IOPS"
@@ -336,7 +340,7 @@
     {
       "name": "SQL Data Sync",
       "date": "retires 30 Sep 2027",
-      "useInstead": "ADF / transactional replication / AG"
+      "useInstead": "Ask the direction, whether the destination is written to, conflict handling and tolerated lag first. One-way: ADF or Azure Functions, transactional replication, active geo-replication or read replicas (whole database, read-only), Fabric mirroring for analytics. Writable bidirectional sync has no managed replacement: redesign to a single writer, or build it with ADF / Functions and your own conflict logic"
     }
   ],
   "fabricMigration": {
